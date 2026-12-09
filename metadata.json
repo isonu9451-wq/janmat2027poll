@@ -1,0 +1,8 @@
+{
+  "name": "UP 2027 – Public Choice",
+  "description": "Unofficial public opinion poll for Uttar Pradesh 2027: Who should lead Uttar Pradesh? View live rankings, district-wise results across 75 districts, and cast one OTP-verified vote.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

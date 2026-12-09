@@ -1,0 +1,210 @@
+{
+  "entities": {
+    "CandidateCount": {
+      "title": "CandidateCount",
+      "description": "Verified vote tally for a candidate in the UP 2027 Public Choice poll.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9-]+$",
+          "description": "Stable slug identifier for the candidate."
+        },
+        "verifiedVotes": {
+          "type": "integer",
+          "description": "Count of OTP-verified votes cast for this candidate."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["id", "verifiedVotes", "createdAt", "updatedAt"]
+    },
+    "BaselineCount": {
+      "title": "BaselineCount",
+      "description": "Seeded baseline sample vote count stored separately from verified votes.",
+      "type": "object",
+      "properties": {
+        "candidateId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9-]+$",
+          "description": "Candidate slug identifier."
+        },
+        "count": {
+          "type": "integer",
+          "description": "Seeded baseline vote count."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["candidateId", "count", "createdAt"]
+    },
+    "Vote": {
+      "title": "Vote",
+      "description": "An OTP-verified vote keyed by the salted SHA-256 hash of the voter contact.",
+      "type": "object",
+      "properties": {
+        "candidateId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9-]+$",
+          "description": "Chosen candidate slug."
+        },
+        "age": {
+          "type": "integer",
+          "description": "Voter age (18 to 99)."
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "description": "Uttar Pradesh district name."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when vote was cast."
+        }
+      },
+      "required": ["candidateId", "age", "district", "createdAt"]
+    },
+    "OtpRequest": {
+      "title": "OtpRequest",
+      "description": "Hashed OTP challenge keyed by salted contact hash. Never stores raw phone or email.",
+      "type": "object",
+      "properties": {
+        "codeHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Salted SHA-256 hash of the 6-digit OTP code."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp 5 minutes after OTP issuance."
+        },
+        "attempts": {
+          "type": "integer",
+          "description": "Number of failed verification attempts."
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "Whether the OTP has been verified and is pending vote submission."
+        },
+        "verifiedTokenHash": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "SHA-256 hash of the short-lived vote authorization token, or empty string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["codeHash", "expiresAt", "attempts", "verified", "verifiedTokenHash", "createdAt", "updatedAt"]
+    },
+    "DistrictStat": {
+      "title": "DistrictStat",
+      "description": "Precomputed verified vote counts per candidate for one Uttar Pradesh district.",
+      "type": "object",
+      "properties": {
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "description": "Canonical UP district name."
+        },
+        "region": {
+          "type": "string",
+          "enum": ["Paschim UP", "Rohilkhand", "Braj", "Awadh", "Bundelkhand", "Purvanchal"],
+          "description": "UP region classification."
+        },
+        "counts": {
+          "type": "object",
+          "description": "Map of candidateId to non-negative integer verified vote count."
+        },
+        "total": {
+          "type": "integer",
+          "description": "Total verified votes cast in this district."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["district", "region", "counts", "total", "createdAt", "updatedAt"]
+    },
+    "MetaSentinel": {
+      "title": "MetaSentinel",
+      "description": "Idempotent initialization sentinel document.",
+      "type": "object",
+      "properties": {
+        "seeded": {
+          "type": "boolean",
+          "description": "Indicates initial baseline and sample district stats have been seeded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["seeded", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/CandidateCount" },
+      "description": "Verified vote count documents for the 6 UP 2027 poll candidates."
+    },
+    "/baseline/{candidateId}": {
+      "schema": { "$ref": "#/entities/BaselineCount" },
+      "description": "Seeded baseline sample vote counts stored separately from verified votes."
+    },
+    "/votes/{voteHash}": {
+      "schema": { "$ref": "#/entities/Vote" },
+      "description": "Immutable verified votes keyed by salted SHA-256 hash of voter contact."
+    },
+    "/otpRequests/{contactHash}": {
+      "schema": { "$ref": "#/entities/OtpRequest" },
+      "description": "Ephemeral hashed OTP challenges keyed by salted SHA-256 hash of contact."
+    },
+    "/districtStats/{districtSlug}": {
+      "schema": { "$ref": "#/entities/DistrictStat" },
+      "description": "Precomputed aggregated vote counts per UP district."
+    },
+    "/meta/{metaId}": {
+      "schema": { "$ref": "#/entities/MetaSentinel" },
+      "description": "Initialization sentinel documents."
+    }
+  }
+}

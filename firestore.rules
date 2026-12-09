@@ -1,0 +1,251 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable validation helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHashId(id) {
+      return id is string && id.size() == 64 && id.matches('^[a-f0-9]{64}$');
+    }
+
+    function isValidCandidateId(cid) {
+      return cid is string && cid.size() >= 2 && cid.size() <= 64 && cid in [
+        'akhilesh-yadav',
+        'yogi-adityanath',
+        'mayawati',
+        'chandrashekhar-azad',
+        'aradhana-misra',
+        'asaduddin-owaisi'
+      ];
+    }
+
+    function isValidRegion(region) {
+      return region is string && region.size() >= 3 && region.size() <= 32 && region in [
+        'Paschim UP',
+        'Rohilkhand',
+        'Braj',
+        'Awadh',
+        'Bundelkhand',
+        'Purvanchal'
+      ];
+    }
+
+    function isValidCandidateDoc(data) {
+      return data.keys().hasAll(['id', 'verifiedVotes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'verifiedVotes', 'createdAt', 'updatedAt'])
+        && isValidCandidateId(data.id)
+        && data.verifiedVotes is int
+        && data.verifiedVotes >= 0
+        && data.verifiedVotes <= 10000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBaselineDoc(data) {
+      return data.keys().hasAll(['candidateId', 'count', 'createdAt'])
+        && data.keys().hasOnly(['candidateId', 'count', 'createdAt'])
+        && isValidCandidateId(data.candidateId)
+        && data.count is int
+        && data.count >= 0
+        && data.count <= 10000000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVoteDoc(data) {
+      return data.keys().hasAll(['candidateId', 'age', 'district', 'createdAt'])
+        && data.keys().hasOnly(['candidateId', 'age', 'district', 'createdAt'])
+        && isValidCandidateId(data.candidateId)
+        && data.age is int
+        && data.age >= 18
+        && data.age <= 99
+        && data.district is string
+        && data.district.size() >= 2
+        && data.district.size() <= 64
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOtpRequestDoc(data) {
+      return data.keys().hasAll(['codeHash', 'expiresAt', 'attempts', 'verified', 'verifiedTokenHash', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['codeHash', 'expiresAt', 'attempts', 'verified', 'verifiedTokenHash', 'createdAt', 'updatedAt'])
+        && data.codeHash is string
+        && data.codeHash.size() == 64
+        && data.codeHash.matches('^[a-f0-9]{64}$')
+        && data.expiresAt is timestamp
+        && data.attempts is int
+        && data.attempts >= 0
+        && data.attempts <= 10
+        && data.verified is bool
+        && data.verifiedTokenHash is string
+        && data.verifiedTokenHash.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCountsMap(c, expectedTotal) {
+      return c is map
+        && c.keys().hasAll([
+          'akhilesh-yadav',
+          'yogi-adityanath',
+          'mayawati',
+          'chandrashekhar-azad',
+          'aradhana-misra',
+          'asaduddin-owaisi'
+        ])
+        && c.keys().hasOnly([
+          'akhilesh-yadav',
+          'yogi-adityanath',
+          'mayawati',
+          'chandrashekhar-azad',
+          'aradhana-misra',
+          'asaduddin-owaisi'
+        ])
+        && c['akhilesh-yadav'] is int && c['akhilesh-yadav'] >= 0
+        && c['yogi-adityanath'] is int && c['yogi-adityanath'] >= 0
+        && c['mayawati'] is int && c['mayawati'] >= 0
+        && c['chandrashekhar-azad'] is int && c['chandrashekhar-azad'] >= 0
+        && c['aradhana-misra'] is int && c['aradhana-misra'] >= 0
+        && c['asaduddin-owaisi'] is int && c['asaduddin-owaisi'] >= 0
+        && (c['akhilesh-yadav'] + c['yogi-adityanath'] + c['mayawati'] + c['chandrashekhar-azad'] + c['aradhana-misra'] + c['asaduddin-owaisi']) == expectedTotal;
+    }
+
+    function isMonotonicCountsIncrement(nextCounts, prevCounts) {
+      return nextCounts['akhilesh-yadav'] >= prevCounts['akhilesh-yadav']
+        && nextCounts['yogi-adityanath'] >= prevCounts['yogi-adityanath']
+        && nextCounts['mayawati'] >= prevCounts['mayawati']
+        && nextCounts['chandrashekhar-azad'] >= prevCounts['chandrashekhar-azad']
+        && nextCounts['aradhana-misra'] >= prevCounts['aradhana-misra']
+        && nextCounts['asaduddin-owaisi'] >= prevCounts['asaduddin-owaisi'];
+    }
+
+    function isValidDistrictStatDoc(data) {
+      return data.keys().hasAll(['district', 'region', 'counts', 'total', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['district', 'region', 'counts', 'total', 'createdAt', 'updatedAt'])
+        && data.district is string
+        && data.district.size() >= 2
+        && data.district.size() <= 64
+        && isValidRegion(data.region)
+        && data.total is int
+        && data.total >= 0
+        && data.total <= 10000000
+        && isValidCountsMap(data.counts, data.total)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMetaDoc(data) {
+      return data.keys().hasAll(['seeded', 'createdAt'])
+        && data.keys().hasOnly(['seeded', 'createdAt'])
+        && data.seeded is bool
+        && data.createdAt is timestamp;
+    }
+
+    // Connection validation probe for client SDK startup
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Candidate verified vote tallies
+    match /candidates/{candidateId} {
+      allow get: if isValidId(candidateId);
+      allow list: if true;
+      allow create: if isValidId(candidateId)
+        && isValidCandidateDoc(incoming())
+        && incoming().id == candidateId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(candidateId)
+        && isValidCandidateDoc(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['verifiedVotes', 'updatedAt'])
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().verifiedVotes == existing().verifiedVotes + 1;
+      allow delete: if false;
+    }
+
+    // Baseline sample counts (stored separately, immutable after seed)
+    match /baseline/{candidateId} {
+      allow get: if isValidId(candidateId);
+      allow list: if true;
+      allow create: if isValidId(candidateId)
+        && isValidBaselineDoc(incoming())
+        && incoming().candidateId == candidateId
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Immutable OTP-verified votes (no raw PII, no list scraping)
+    match /votes/{voteHash} {
+      allow get: if isValidHashId(voteHash);
+      allow list: if false;
+      allow create: if isValidHashId(voteHash)
+        && !exists(/databases/$(database)/documents/votes/$(voteHash))
+        && isValidVoteDoc(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/candidates/$(incoming().candidateId));
+      allow update, delete: if false;
+    }
+
+    // Ephemeral OTP verification records (no raw PII, no list scraping)
+    match /otpRequests/{contactHash} {
+      allow get: if isValidHashId(contactHash);
+      allow list: if false;
+      allow create: if isValidHashId(contactHash)
+        && isValidOtpRequestDoc(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidHashId(contactHash)
+        && isValidOtpRequestDoc(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['codeHash', 'expiresAt', 'attempts', 'verified', 'verifiedTokenHash', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Precomputed aggregated district statistics (no PII)
+    match /districtStats/{districtSlug} {
+      allow get: if isValidId(districtSlug);
+      allow list: if true;
+      allow create: if isValidId(districtSlug)
+        && isValidDistrictStatDoc(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(districtSlug)
+        && isValidDistrictStatDoc(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['counts', 'total', 'updatedAt'])
+        && incoming().district == existing().district
+        && incoming().region == existing().region
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().total == existing().total + 1
+        && isMonotonicCountsIncrement(incoming().counts, existing().counts);
+      allow delete: if false;
+    }
+
+    // Initialization sentinel
+    match /meta/{metaId} {
+      allow get: if isValidId(metaId);
+      allow list: if false;
+      allow create: if isValidId(metaId)
+        && isValidMetaDoc(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
