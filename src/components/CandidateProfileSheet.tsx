@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { X } from 'lucide-react';
 import { CandidateAvatar } from './CandidateAvatar.tsx';
 import { COPY, type Lang } from '../i18n/translations.ts';
 import type { CandidateConfig } from '../config/candidates.ts';
+import { useDialogAccessibility } from '../hooks/useDialogAccessibility.ts';
 
 interface CandidateProfileSheetProps {
   candidate: CandidateConfig | null;
@@ -20,20 +21,10 @@ export function CandidateProfileSheet({
   onVote,
 }: CandidateProfileSheetProps) {
   const t = COPY[lang];
+  const dialogRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!candidate) return;
-    closeBtnRef.current?.focus();
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [candidate, onClose]);
+  useDialogAccessibility(Boolean(candidate), dialogRef, onClose, closeBtnRef);
 
   if (!candidate) return null;
 
@@ -47,6 +38,7 @@ export function CandidateProfileSheet({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-dialog-title"

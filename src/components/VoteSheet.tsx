@@ -8,12 +8,13 @@ import { DISTRICTS, REGIONS, type DistrictMeta } from '../config/districts.ts';
 import { normalizeContact } from '../utils/validation.ts';
 import { buildVoteShareData } from '../utils/pollMath.ts';
 import type { ResultsPayload } from '../server/firestoreStore.ts';
+import { useDialogAccessibility } from '../hooks/useDialogAccessibility.ts';
 
 interface VoteSheetProps {
   candidate: CandidateConfig | null;
   lang: Lang;
   onClose: () => void;
-  onVoteSuccess: (results: ResultsPayload, votedDistrictSlug: string) => void;
+  onVoteSuccess: (results: ResultsPayload) => void;
 }
 
 type VoteStep = 1 | 2 | 3 | 4 | 'success';
@@ -46,8 +47,18 @@ export function VoteSheet({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
   const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const contactInputRef = useRef<HTMLInputElement>(null);
+
+  useDialogAccessibility(Boolean(candidate), dialogRef, onClose, contactInputRef);
+
+  const resolveApiError = (code?: string, fallback?: string): string => {
+    if (code && code in t.apiErrors) {
+      return t.apiErrors[code as keyof typeof t.apiErrors];
+    }
+    return fallback || t.apiErrors.VOTE_SUBMIT_FAILED;
+  };
 
   // Reset flow whenever a different candidate opens the sheet
   useEffect(() => {
@@ -66,19 +77,7 @@ export function VoteSheet({
     setSubmitting(false);
     setErrorMsg(null);
     setCopied(false);
-
-    setTimeout(() => contactInputRef.current?.focus(), 60);
   }, [candidate]);
-
-  // Escape key closes sheet
-  useEffect(() => {
-    if (!candidate) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [candidate, onClose]);
 
   // Resend countdown timer
   useEffect(() => {
@@ -151,7 +150,7 @@ export function VoteSheet({
         return;
       }
       if (!res.ok || !data.ok) {
-        setErrorMsg(data.error || 'Failed to send OTP.');
+        setErrorMsg(resolveApiError(data.code, data.error || t.apiErrors.OTP_SEND_FAILED));
         return;
       }
       setOtpSent(true);
@@ -234,11 +233,12 @@ export function VoteSheet({
       });
       const data = (await res.json()) as {
         ok?: boolean;
+        code?: string;
         voteToken?: string;
         error?: string;
       };
       if (!res.ok || !data.ok || !data.voteToken) {
-        setErrorMsg(data.error || 'OTP verification failed.');
+        setErrorMsg(resolveApiError(data.code, data.error || t.apiErrors.OTP_VERIFY_FAILED));
         return;
       }
       setVoteToken(data.voteToken);
@@ -281,10 +281,10 @@ export function VoteSheet({
         return;
       }
       if (!res.ok || !data.ok || !data.results) {
-        setErrorMsg(data.error || 'Unable to record vote.');
+        setErrorMsg(resolveApiError(data.code, data.error || t.apiErrors.VOTE_SUBMIT_FAILED));
         return;
       }
-      onVoteSuccess(data.results, selectedDistrict.slug);
+      onVoteSuccess(data.results);
       setStep('success');
     } catch {
       setErrorMsg(
@@ -328,6 +328,7 @@ export function VoteSheet({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="vote-dialog-title"
@@ -384,7 +385,7 @@ export function VoteSheet({
         </div>
 
         {/* Step body */}
-        <div className="p-5 overflow-y-auto flex-1">
+        <div className="p-4 sm:p-5 overflow-y-auto flex-1">
           {errorMsg && (
             <div
               role="alert"
@@ -472,7 +473,7 @@ export function VoteSheet({
 
                   <div>
                     <div className="text-xs font-semibold text-[#101828] mb-2">{t.otpLabel}</div>
-                    <div className="grid grid-cols-6 gap-2" role="group" aria-label={t.otpLabel}>
+                    <div className="grid grid-cols-6 gap-1.5 sm:gap-2" role="group" aria-label={t.otpLabel}>
                       {otpDigits.map((digit, idx) => (
                         <input
                           key={idx}

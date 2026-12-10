@@ -1,5 +1,5 @@
 /**
- * CANDIDATES CONFIG — UP 2027 – Public Choice
+ * CANDIDATES CONFIG — Janmat (UP 2027 · Public Choice)
  *
  * Edit candidate names, party affiliations, ring colors, image URLs, and
  * bilingual (English / Hindi) biographical profiles in this single file.

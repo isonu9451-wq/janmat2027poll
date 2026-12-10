@@ -261,36 +261,31 @@ export function Leaderboard({
                 <CandidateAvatar candidate={entry.candidate} size="sm" lang={lang} />
               </button>
 
-              <div className="min-w-0 flex-1">
-                <button
-                  type="button"
-                  onClick={() => onOpenProfile(entry.candidate)}
-                  className="text-left block w-full group"
-                >
-                  <h2 className="text-[15px] font-bold text-[#101828] truncate group-hover:text-[#2563eb] transition-colors">
-                    {entry.candidate.name[lang]}
-                  </h2>
-                </button>
+              <button
+                type="button"
+                onClick={() => onOpenProfile(entry.candidate)}
+                aria-label={`${entry.candidate.name[lang]} — ${t.profileLink}`}
+                className="min-w-0 flex-1 min-h-[44px] text-left group rounded-lg py-0.5"
+              >
+                <h2 className="text-[15px] font-bold text-[#101828] truncate group-hover:text-[#2563eb] transition-colors">
+                  {entry.candidate.name[lang]}
+                </h2>
                 <div className="text-xs font-normal text-[#667085] truncate">
                   {entry.candidate.party}
                 </div>
-                <div className="mt-1 flex items-center gap-3 text-xs tabular-nums">
+                <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs tabular-nums">
                   <span className="font-bold text-[#101828]">
                     {entry.percentage.toFixed(1)}%
                   </span>
                   <span className="font-normal text-[#667085]">
                     {formatNumber(entry.totalVotes)} {t.votesUnit}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => onOpenProfile(entry.candidate)}
-                    className="text-[#2563eb] font-bold inline-flex items-center hover:underline py-1"
-                  >
+                  <span className="text-[#2563eb] font-bold inline-flex items-center group-hover:underline">
                     <span>{t.profileLink}</span>
                     <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
+                  </span>
                 </div>
-              </div>
+              </button>
 
               <button
                 type="button"

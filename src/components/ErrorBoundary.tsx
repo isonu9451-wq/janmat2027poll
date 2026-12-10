@@ -28,7 +28,7 @@ export class ErrorBoundary extends React.Component<
           <div className="max-w-md w-full bg-white border border-[#e4e7ec] rounded-[18px] p-6 text-center shadow-sm">
             <h1 className="text-lg font-semibold mb-2">Something went wrong</h1>
             <p className="text-sm text-[#667085] mb-4">
-              Please reload the page to continue viewing UP 2027 – Public Choice.
+              Please reload the page to continue viewing Janmat.
             </p>
             <button
               type="button"

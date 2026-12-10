@@ -21,11 +21,20 @@ class DemoOtpProvider implements OtpProvider {
   }
 
   async sendOtp(_contact: string, _channel: 'phone' | 'email', code: string): Promise<OtpSendResult> {
-    const isProd = process.env.NODE_ENV === 'production';
+    if (process.env.NODE_ENV === 'production') {
+      throw new OtpConfigurationError('Demo OTP provider cannot be enabled in production.');
+    }
     return {
       provider: 'demo',
-      demoCode: isProd ? undefined : code,
+      demoCode: code,
     };
+  }
+}
+
+export class OtpConfigurationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'OtpConfigurationError';
   }
 }
 
@@ -46,7 +55,7 @@ class LiveOtpProvider implements OtpProvider {
   async sendOtp(contact: string, channel: 'phone' | 'email', code: string): Promise<OtpSendResult> {
     const apiKey = process.env.OTP_API_KEY?.trim();
     if (!apiKey) {
-      throw new Error('OTP_API_KEY is not configured in environment secrets.');
+      throw new OtpConfigurationError('OTP_API_KEY is not configured in environment secrets.');
     }
 
     // Example integration hook (replace endpoint & payload for your SMS/email vendor):
@@ -61,9 +70,9 @@ class LiveOtpProvider implements OtpProvider {
     //     method: 'POST',
     //     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     //     body: JSON.stringify({
-    //       from: process.env.OTP_SENDER_ID || 'noreply@up2027poll.example',
+    //       from: process.env.OTP_SENDER_ID || 'noreply@janmat2027.example',
     //       to: contact,
-    //       subject: 'UP 2027 Public Choice – Your verification code',
+    //       subject: 'Janmat – Your verification code',
     //       text: `Your 6-digit verification code is ${code}. It expires in 5 minutes.`,
     //     }),
     //   });
@@ -77,7 +86,16 @@ class LiveOtpProvider implements OtpProvider {
 }
 
 export function createOtpProvider(): OtpProvider {
+  const isProd = process.env.NODE_ENV === 'production';
   const mode = process.env.OTP_PROVIDER?.trim().toLowerCase();
+
+  if (isProd) {
+    if (mode === 'demo') {
+      throw new OtpConfigurationError('Demo OTP provider cannot be enabled in production.');
+    }
+    return new LiveOtpProvider();
+  }
+
   if (mode === 'live' && process.env.OTP_API_KEY?.trim()) {
     return new LiveOtpProvider();
   }

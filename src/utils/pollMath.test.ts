@@ -9,7 +9,6 @@ import {
   computeLeaderboard,
   computePartyLeadCounts,
   buildVoteShareData,
-  getTopDistrictsByVotes,
 } from './pollMath.ts';
 
 test('all 75 UP districts are present with unique slugs and valid regions', () => {
@@ -91,19 +90,6 @@ test('small-sample rule hides leader and percentages when district votes < 50', 
   assert.equal(leads.length, 1);
   assert.equal(leads[0].party, 'BJP');
   assert.equal(leads[0].count, 1);
-});
-
-test('getTopDistrictsByVotes returns top N districts sorted by total votes descending', () => {
-  const lucknow = buildDistrictSummary(findDistrict('Lucknow')!, { 'akhilesh-yadav': 300 });
-  const varanasi = buildDistrictSummary(findDistrict('Varanasi')!, { 'yogi-adityanath': 450 });
-  const agra = buildDistrictSummary(findDistrict('Agra')!, { mayawati: 120 });
-  const kanpur = buildDistrictSummary(findDistrict('Kanpur Nagar')!, { 'akhilesh-yadav': 250 });
-
-  const top3 = getTopDistrictsByVotes([lucknow, agra, varanasi, kanpur], 3);
-  assert.deepEqual(
-    top3.map((d) => d.district),
-    ['Varanasi', 'Lucknow', 'Kanpur Nagar']
-  );
 });
 
 test('buildVoteShareData returns Janmat share copy without candidate or personal details', () => {

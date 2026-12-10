@@ -154,6 +154,10 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isSeeded() {
+      return exists(/databases/$(database)/documents/meta/seedStatus);
+    }
+
     // Connection validation probe for client SDK startup
     match /test/connection {
       allow get: if true;
@@ -165,6 +169,7 @@ service cloud.firestore {
       allow get: if isValidId(candidateId);
       allow list: if true;
       allow create: if isValidId(candidateId)
+        && !isSeeded()
         && isValidCandidateDoc(incoming())
         && incoming().id == candidateId
         && incoming().createdAt == request.time
@@ -184,6 +189,7 @@ service cloud.firestore {
       allow get: if isValidId(candidateId);
       allow list: if true;
       allow create: if isValidId(candidateId)
+        && !isSeeded()
         && isValidBaselineDoc(incoming())
         && incoming().candidateId == candidateId
         && incoming().createdAt == request.time;
@@ -225,7 +231,8 @@ service cloud.firestore {
       allow create: if isValidId(districtSlug)
         && isValidDistrictStatDoc(incoming())
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (!isSeeded() || incoming().total == 1);
       allow update: if isValidId(districtSlug)
         && isValidDistrictStatDoc(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly(['counts', 'total', 'updatedAt'])
@@ -242,7 +249,8 @@ service cloud.firestore {
     match /meta/{metaId} {
       allow get: if isValidId(metaId);
       allow list: if false;
-      allow create: if isValidId(metaId)
+      allow create: if metaId == 'seedStatus'
+        && !isSeeded()
         && isValidMetaDoc(incoming())
         && incoming().createdAt == request.time;
       allow update, delete: if false;

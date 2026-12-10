@@ -35,7 +35,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`UP 2027 – Public Choice running on http://0.0.0.0:${PORT}`);
+    console.log(`Janmat running on http://0.0.0.0:${PORT}`);
   });
 }
 

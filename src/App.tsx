@@ -3,7 +3,6 @@ import { ArrowDown, Check } from 'lucide-react';
 import './firebase.ts';
 import { Header, type InfoSectionKey } from './components/Header.tsx';
 import { Leaderboard } from './components/Leaderboard.tsx';
-import { HomeDistrictSnapshot } from './components/HomeDistrictSnapshot.tsx';
 import { CandidateProfileSheet } from './components/CandidateProfileSheet.tsx';
 import { VoteSheet } from './components/VoteSheet.tsx';
 import { DistrictResultsView } from './components/DistrictResultsView.tsx';
@@ -11,17 +10,11 @@ import { InfoModal } from './components/InfoModal.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { COPY, type Lang } from './i18n/translations.ts';
 import type { CandidateConfig } from './config/candidates.ts';
-import { findDistrict } from './config/districts.ts';
-import type {
-  DistrictDetailResult,
-  DistrictSummary,
-  LeaderboardEntry,
-} from './utils/pollMath.ts';
+import type { LeaderboardEntry } from './utils/pollMath.ts';
 import type { ResultsPayload } from './server/firestoreStore.ts';
 
 const LANG_STORAGE_KEY = 'janmat_lang';
 const VOTED_STORAGE_KEY = 'janmat_voted';
-const VOTED_DISTRICT_STORAGE_KEY = 'janmat_voted_district';
 const AUTO_REFRESH_MS = 60_000;
 
 function readInitialLang(): Lang {
@@ -38,16 +31,6 @@ function readInitialVoted(): boolean {
     return window.localStorage.getItem(VOTED_STORAGE_KEY) === '1';
   } catch {
     return false;
-  }
-}
-
-function readInitialVotedDistrict(): string | null {
-  try {
-    const slug = window.localStorage.getItem(VOTED_DISTRICT_STORAGE_KEY);
-    if (!slug) return null;
-    return findDistrict(slug)?.slug ?? null;
-  } catch {
-    return null;
   }
 }
 
@@ -77,20 +60,10 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(false);
 
-  // Home District Snapshot state
-  const [districts, setDistricts] = useState<DistrictSummary[]>([]);
-  const [districtsLoading, setDistrictsLoading] = useState(true);
-  const [districtsError, setDistrictsError] = useState<string | null>(null);
-  const [snapshotSlug, setSnapshotSlug] = useState<string | null>(readInitialVotedDistrict);
-  const [snapshotDetail, setSnapshotDetail] = useState<DistrictDetailResult | null>(null);
-  const [snapshotDetailLoading, setSnapshotDetailLoading] = useState(false);
-  const [snapshotDetailError, setSnapshotDetailError] = useState<string | null>(null);
-
   // Modals / Sheets
   const [profileCandidate, setProfileCandidate] = useState<CandidateConfig | null>(null);
   const [voteCandidate, setVoteCandidate] = useState<CandidateConfig | null>(null);
   const [districtsOpen, setDistrictsOpen] = useState(false);
-  const [districtsInitialSlug, setDistrictsInitialSlug] = useState<string | null>(null);
   const [infoSection, setInfoSection] = useState<InfoSectionKey | null>(null);
 
   const t = COPY[lang];
@@ -129,82 +102,21 @@ export default function App() {
     }
   }, []);
 
-  const fetchDistricts = useCallback(async (silent = false) => {
-    if (!silent) {
-      setDistrictsLoading(true);
-      setDistrictsError(null);
-    }
-    try {
-      const res = await fetch('/api/districts');
-      if (!res.ok) throw new Error('Failed to fetch districts');
-      const data = (await res.json()) as { districts?: DistrictSummary[] };
-      setDistricts(data.districts || []);
-      setDistrictsError(null);
-    } catch {
-      if (!silent) {
-        setDistrictsError('Failed to load districts');
-      }
-    } finally {
-      if (!silent) {
-        setDistrictsLoading(false);
-      }
-    }
-  }, []);
-
-  const fetchSnapshotDetail = useCallback(async (slug: string, silent = false) => {
-    if (!silent) {
-      setSnapshotDetailLoading(true);
-      setSnapshotDetailError(null);
-    }
-    try {
-      const res = await fetch(`/api/districts/${encodeURIComponent(slug)}`);
-      if (!res.ok) throw new Error('Failed to fetch district detail');
-      const data = (await res.json()) as DistrictDetailResult;
-      setSnapshotDetail(data);
-      setSnapshotDetailError(null);
-    } catch {
-      if (!silent) {
-        setSnapshotDetailError('Failed to load district detail');
-      }
-    } finally {
-      if (!silent) {
-        setSnapshotDetailLoading(false);
-      }
-    }
-  }, []);
-
   // Initial load
   useEffect(() => {
     void fetchResults(false);
-    void fetchDistricts(false);
-  }, [fetchResults, fetchDistricts]);
+  }, [fetchResults]);
 
-  // Fetch district detail whenever snapshot selection changes
-  useEffect(() => {
-    if (!snapshotSlug) {
-      setSnapshotDetail(null);
-      setSnapshotDetailError(null);
-      setSnapshotDetailLoading(false);
-      return;
-    }
-    setSnapshotDetail(null);
-    void fetchSnapshotDetail(snapshotSlug, false);
-  }, [snapshotSlug, fetchSnapshotDetail]);
-
-  // Auto-refresh leaderboard and district data every 60 seconds without flash,
+  // Auto-refresh leaderboard every 60 seconds without flash,
   // and retry every 10 seconds while offline until data returns.
   useEffect(() => {
     const delayMs = isOffline ? 10_000 : AUTO_REFRESH_MS;
     const intervalId = window.setInterval(() => {
       void fetchResults(true);
-      void fetchDistricts(true);
-      if (snapshotSlug) {
-        void fetchSnapshotDetail(snapshotSlug, true);
-      }
     }, delayMs);
 
     return () => window.clearInterval(intervalId);
-  }, [fetchResults, fetchDistricts, fetchSnapshotDetail, snapshotSlug, isOffline]);
+  }, [fetchResults, isOffline]);
 
   const scrollToLeaderboard = () => {
     const el = document.getElementById('leaderboard');
@@ -213,26 +125,16 @@ export default function App() {
     }
   };
 
-  const handleOpenDistricts = (slug?: string | null) => {
-    setDistrictsInitialSlug(slug ?? null);
-    setDistrictsOpen(true);
-  };
-
-  const handleVoteSuccess = (nextResults: ResultsPayload, votedDistrictSlug: string) => {
+  const handleVoteSuccess = (nextResults: ResultsPayload) => {
     setEntries(nextResults.leaderboard);
     setUpdatedAt(nextResults.updatedAt);
     setHasVoted(true);
-    setSnapshotSlug(votedDistrictSlug);
 
     try {
       window.localStorage.setItem(VOTED_STORAGE_KEY, '1');
-      window.localStorage.setItem(VOTED_DISTRICT_STORAGE_KEY, votedDistrictSlug);
     } catch {
       // Ignore storage errors
     }
-
-    void fetchDistricts(true);
-    void fetchSnapshotDetail(votedDistrictSlug, true);
   };
 
   return (
@@ -244,13 +146,13 @@ export default function App() {
           onToggleMenu={() => setMenuOpen((prev) => !prev)}
           onCloseMenu={() => setMenuOpen(false)}
           onNavigateLeaderboard={scrollToLeaderboard}
-          onOpenDistricts={() => handleOpenDistricts(null)}
+          onOpenDistricts={() => setDistrictsOpen(true)}
           onOpenInfo={(sec) => setInfoSection(sec)}
           onChangeLang={(next) => setLang(next)}
         />
 
-        {/* Strictly 3 home sections: Hero, Leaderboard, District Snapshot */}
-        <main className="flex-1 w-full max-w-[600px] mx-auto px-4 pt-8 pb-12 space-y-11 sm:space-y-14">
+        {/* Home page sections: Hero and Leaderboard */}
+        <main className="flex-1 w-full max-w-[600px] mx-auto px-4 pt-8 pb-0 space-y-11 sm:space-y-14">
           {/* 1. Hero Section */}
           <section aria-labelledby="hero-heading" className="text-center space-y-4 animate-section-fade">
             {(() => {
@@ -350,28 +252,10 @@ export default function App() {
             onOpenProfile={(c) => setProfileCandidate(c)}
             onVote={(c) => setVoteCandidate(c)}
           />
-
-          {/* 3. Home District Snapshot */}
-          <HomeDistrictSnapshot
-            lang={lang}
-            districts={districts}
-            loading={districtsLoading}
-            error={districtsError}
-            selectedSlug={snapshotSlug}
-            detail={snapshotDetail}
-            detailLoading={snapshotDetailLoading}
-            detailError={snapshotDetailError}
-            onSelectDistrict={(slug) => setSnapshotSlug(slug)}
-            onRetryDistricts={() => void fetchDistricts(false)}
-            onRetryDetail={() => {
-              if (snapshotSlug) void fetchSnapshotDetail(snapshotSlug, false);
-            }}
-            onSeeFullDistrict={(slug) => handleOpenDistricts(slug)}
-          />
         </main>
 
         {/* Minimal Footer */}
-        <footer className="w-full max-w-[600px] mx-auto px-4 pb-8 pt-6 text-center space-y-2.5">
+        <footer className="w-full max-w-[600px] mx-auto px-4 pt-11 sm:pt-14 pb-8 text-center space-y-2.5">
           <nav aria-label="Footer navigation" className="flex items-center justify-center flex-wrap gap-4">
             {(['about', 'contact', 'privacy', 'terms'] as InfoSectionKey[]).map((key) => {
               const labels: Record<InfoSectionKey, string> = {
@@ -417,7 +301,6 @@ export default function App() {
 
         <DistrictResultsView
           open={districtsOpen}
-          initialSlug={districtsInitialSlug}
           lang={lang}
           onClose={() => setDistrictsOpen(false)}
         />

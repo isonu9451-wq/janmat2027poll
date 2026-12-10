@@ -203,18 +203,6 @@ export function getAllDistrictCount(): number {
   return DISTRICTS.length;
 }
 
-export function getTopDistrictsByVotes(
-  districts: DistrictSummary[],
-  limit = 3
-): DistrictSummary[] {
-  return [...districts]
-    .sort((a, b) => {
-      if (b.total !== a.total) return b.total - a.total;
-      return a.district.localeCompare(b.district);
-    })
-    .slice(0, Math.max(0, limit));
-}
-
 export function buildVoteShareData(
   lang: 'en' | 'hi',
   url: string

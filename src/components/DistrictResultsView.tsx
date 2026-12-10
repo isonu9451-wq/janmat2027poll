@@ -3,10 +3,10 @@ import { ArrowLeft, ChevronRight, Search } from 'lucide-react';
 import { COPY, type Lang } from '../i18n/translations.ts';
 import { REGIONS, type RegionId } from '../config/districts.ts';
 import type { DistrictDetailResult, DistrictSummary } from '../utils/pollMath.ts';
+import { useDialogAccessibility } from '../hooks/useDialogAccessibility.ts';
 
 interface DistrictResultsViewProps {
   open: boolean;
-  initialSlug?: string | null;
   lang: Lang;
   onClose: () => void;
 }
@@ -15,13 +15,12 @@ type SortMode = 'az' | 'votes';
 
 export function DistrictResultsView({
   open,
-  initialSlug = null,
   lang,
   onClose,
 }: DistrictResultsViewProps) {
   const t = COPY[lang];
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [hasError, setHasError] = useState(false);
   const [districts, setDistricts] = useState<DistrictSummary[]>([]);
   const [partyLeads, setPartyLeads] = useState<
     { party: string; partyColor: string; count: number }[]
@@ -35,11 +34,23 @@ export function DistrictResultsView({
   const [detailLoading, setDetailLoading] = useState(false);
   const [detail, setDetail] = useState<DistrictDetailResult | null>(null);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
   const backBtnRef = useRef<HTMLButtonElement>(null);
+
+  const handleEscape = () => {
+    if (selectedSlug) {
+      setSelectedSlug(null);
+      setDetail(null);
+    } else {
+      onClose();
+    }
+  };
+
+  useDialogAccessibility(open, dialogRef, handleEscape, backBtnRef);
 
   const loadDistricts = async () => {
     setLoading(true);
-    setError(null);
+    setHasError(false);
     try {
       const res = await fetch('/api/districts');
       if (!res.ok) throw new Error('Failed to load');
@@ -50,7 +61,7 @@ export function DistrictResultsView({
       setDistricts(data.districts || []);
       setPartyLeads(data.partyLeads || []);
     } catch {
-      setError(t.errorLoadResults);
+      setHasError(true);
     } finally {
       setLoading(false);
     }
@@ -58,32 +69,13 @@ export function DistrictResultsView({
 
   useEffect(() => {
     if (!open) return;
+    setSearchQuery('');
+    setRegionFilter('All');
+    setSelectedSlug(null);
+    setDetail(null);
     void loadDistricts();
-    if (initialSlug) {
-      void handleOpenDetail(initialSlug);
-    } else {
-      setSelectedSlug(null);
-      setDetail(null);
-    }
-    setTimeout(() => backBtnRef.current?.focus(), 50);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initialSlug]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (selectedSlug) {
-          setSelectedSlug(null);
-          setDetail(null);
-        } else {
-          onClose();
-        }
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, selectedSlug, onClose]);
+  }, [open]);
 
   const handleOpenDetail = async (slug: string) => {
     setSelectedSlug(slug);
@@ -122,6 +114,7 @@ export function DistrictResultsView({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label={t.districtResultsTitle}
@@ -289,8 +282,8 @@ export function DistrictResultsView({
               )}
 
               {/* Search & Sort row */}
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
+              <div className="flex flex-wrap min-[400px]:flex-nowrap items-center gap-2">
+                <div className="relative flex-1 min-w-[160px]">
                   <Search
                     className="w-4 h-4 text-[#667085] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
@@ -310,7 +303,7 @@ export function DistrictResultsView({
                     type="button"
                     onClick={() => setSortMode('az')}
                     aria-pressed={sortMode === 'az'}
-                    className={`min-h-[36px] px-2.5 rounded-[8px] text-xs font-semibold transition-colors whitespace-nowrap ${
+                    className={`min-h-[44px] min-w-[44px] px-2.5 rounded-[8px] text-xs font-semibold transition-colors whitespace-nowrap ${
                       sortMode === 'az'
                         ? 'bg-[#2563eb] text-white'
                         : 'text-[#667085] hover:text-[#101828]'
@@ -322,7 +315,7 @@ export function DistrictResultsView({
                     type="button"
                     onClick={() => setSortMode('votes')}
                     aria-pressed={sortMode === 'votes'}
-                    className={`min-h-[36px] px-2.5 rounded-[8px] text-xs font-semibold transition-colors whitespace-nowrap ${
+                    className={`min-h-[44px] min-w-[44px] px-2.5 rounded-[8px] text-xs font-semibold transition-colors whitespace-nowrap ${
                       sortMode === 'votes'
                         ? 'bg-[#2563eb] text-white'
                         : 'text-[#667085] hover:text-[#101828]'
@@ -339,7 +332,7 @@ export function DistrictResultsView({
                   type="button"
                   onClick={() => setRegionFilter('All')}
                   aria-pressed={regionFilter === 'All'}
-                  className={`min-h-[38px] px-3 rounded-[10px] text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                  className={`min-h-[44px] min-w-[44px] px-3 rounded-[10px] text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
                     regionFilter === 'All'
                       ? 'bg-[#101828] text-white border-[#101828]'
                       : 'bg-white text-[#667085] border-[#e4e7ec] hover:text-[#101828]'
@@ -355,7 +348,7 @@ export function DistrictResultsView({
                       type="button"
                       onClick={() => setRegionFilter(region.id)}
                       aria-pressed={active}
-                      className={`min-h-[38px] px-3 rounded-[10px] text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                      className={`min-h-[44px] min-w-[44px] px-3 rounded-[10px] text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
                         active
                           ? 'bg-[#101828] text-white border-[#101828]'
                           : 'bg-white text-[#667085] border-[#e4e7ec] hover:text-[#101828]'
@@ -380,9 +373,9 @@ export function DistrictResultsView({
                     />
                   ))}
                 </div>
-              ) : error ? (
+              ) : hasError ? (
                 <div className="bg-white border border-[#e4e7ec] rounded-[16px] p-5 text-center">
-                  <p className="text-sm text-[#101828] mb-3">{error}</p>
+                  <p className="text-sm text-[#101828] mb-3">{t.errorLoadDistricts}</p>
                   <button
                     type="button"
                     onClick={loadDistricts}

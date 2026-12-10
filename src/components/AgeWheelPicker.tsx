@@ -14,23 +14,33 @@ const AGES = Array.from({ length: MAX_AGE - MIN_AGE + 1 }, (_, i) => MIN_AGE + i
 export function AgeWheelPicker({ value, onChange, unitLabel }: AgeWheelPickerProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const isProgrammaticScroll = useRef(false);
+  const scrollTimerRef = useRef<number | null>(null);
 
   const scrollToAge = (age: number, smooth: boolean) => {
     const el = listRef.current;
     if (!el) return;
     const idx = Math.max(0, Math.min(AGES.length - 1, age - MIN_AGE));
     isProgrammaticScroll.current = true;
+    if (scrollTimerRef.current !== null) {
+      window.clearTimeout(scrollTimerRef.current);
+    }
     el.scrollTo({
       top: idx * ITEM_HEIGHT,
       behavior: smooth ? 'smooth' : 'auto',
     });
-    setTimeout(() => {
+    scrollTimerRef.current = window.setTimeout(() => {
       isProgrammaticScroll.current = false;
-    }, 180);
+      scrollTimerRef.current = null;
+    }, smooth ? 380 : 60);
   };
 
   useEffect(() => {
     scrollToAge(value, false);
+    return () => {
+      if (scrollTimerRef.current !== null) {
+        window.clearTimeout(scrollTimerRef.current);
+      }
+    };
     // Sync only on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

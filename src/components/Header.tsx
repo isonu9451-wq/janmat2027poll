@@ -204,7 +204,7 @@ export function Header({
                     onCloseMenu();
                   }}
                   aria-pressed={lang === 'en'}
-                  className={`min-h-[38px] rounded-[9px] text-xs font-semibold transition-colors ${
+                  className={`min-h-[44px] rounded-[9px] text-xs font-semibold transition-colors ${
                     lang === 'en'
                       ? 'bg-white text-[#101828] shadow-xs border border-[#e4e7ec]'
                       : 'text-[#667085] hover:text-[#101828]'
@@ -219,7 +219,7 @@ export function Header({
                     onCloseMenu();
                   }}
                   aria-pressed={lang === 'hi'}
-                  className={`min-h-[38px] rounded-[9px] text-xs font-semibold transition-colors ${
+                  className={`min-h-[44px] rounded-[9px] text-xs font-semibold transition-colors ${
                     lang === 'hi'
                       ? 'bg-white text-[#101828] shadow-xs border border-[#e4e7ec]'
                       : 'text-[#667085] hover:text-[#101828]'
